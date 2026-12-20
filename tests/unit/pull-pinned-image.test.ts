@@ -12,19 +12,19 @@ const HELPER = fileURLToPath(new URL("../../scripts/ci/pull-pinned-image.sh", im
 const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 const START = 1_000_000;
 
-const HTTPD_DIGEST = "sha256:c842ac797bd1fe8b3cd26d002ac9d948aa2814097544600600b35aef42e6785a";
+const HTTPD_DIGEST = "sha256:b331fa0fc25d9362650f51e6476c6438c3d6964692341e29c1fb5e519c1ad376";
 const HTTPD = `public.ecr.aws/docker/library/httpd:2.4@${HTTPD_DIGEST}`;
 const ECR = `public.ecr.aws/docker/library/httpd@${HTTPD_DIGEST}`;
 const HUB = `docker.io/library/httpd@${HTTPD_DIGEST}`;
 const GCR = `mirror.gcr.io/library/httpd@${HTTPD_DIGEST}`;
-const BASE_DIGEST = "sha256:3af0c10d960cc2502427fe1219c52989d309e7d65596869c60a34fd2fa2406f0";
-const BASE = `public.ecr.aws/nginx/nginx-unprivileged:1.30.5-alpine-slim@${BASE_DIGEST}`;
+const BASE_DIGEST = "sha256:2f4941bde3c236817a85477f838e0a327cca4f221a20d01bcd49d5b34153636f";
+const BASE = `public.ecr.aws/nginx/nginx-unprivileged:1.30.9-alpine-slim@${BASE_DIGEST}`;
 
 const RATE_LIMIT = "1|toomanyrequests: Rate exceeded";
 const BUILD = ["--", "docker", "buildx", "build", "--build-context", "upstream=docker-image://{image}", "."];
 const ECR_BASE = `public.ecr.aws/nginx/nginx-unprivileged@${BASE_DIGEST}`;
-const HUB_BASE = `docker.io/nginxinc/nginx-unprivileged@${BASE_DIGEST}`;
-const GCR_BASE = `mirror.gcr.io/nginxinc/nginx-unprivileged@${BASE_DIGEST}`;
+const HUB_BASE = `docker.io/nginx/nginx-unprivileged@${BASE_DIGEST}`;
+const GCR_BASE = `mirror.gcr.io/nginx/nginx-unprivileged@${BASE_DIGEST}`;
 
 const STUBS = {
   // Each non-inspect call takes the next scripted "status|message" line (\\n for more
@@ -165,8 +165,8 @@ test("every pinned image in CI, the release, the Dockerfile and the recipes has 
     "public.ecr.aws/docker/library/httpd": ["docker.io/library/httpd", "mirror.gcr.io/library/httpd"],
     "public.ecr.aws/docker/library/nginx": ["docker.io/library/nginx", "mirror.gcr.io/library/nginx"],
     "public.ecr.aws/nginx/nginx-unprivileged": [
-      "docker.io/nginxinc/nginx-unprivileged",
-      "mirror.gcr.io/nginxinc/nginx-unprivileged",
+      "docker.io/nginx/nginx-unprivileged",
+      "mirror.gcr.io/nginx/nginx-unprivileged",
     ],
     "mirror.gcr.io/moby/buildkit": ["docker.io/moby/buildkit"],
   };
@@ -211,7 +211,7 @@ test("pulls the pinned registry first, by digest only, and prints the ref used",
   assert.deepEqual(result.refs, [ECR]);
   assert.ok(result.calls.includes(`docker image inspect --format {{.Id}} ${ECR}`), "Pulled digest is confirmed");
   assert.deepEqual(result.sleeps, []);
-  assert.match(result.stderr, /attempt 1: public\.ecr\.aws\/docker\/library\/httpd@sha256:c842\S+ succeeded/);
+  assert.match(result.stderr, /attempt 1: public\.ecr\.aws\/docker\/library\/httpd@sha256:b331\S+ succeeded/);
 });
 
 test("on rate limits, 5xx and network errors, falls back to Docker Hub, then round-robins with backoff", () => {
@@ -260,13 +260,13 @@ test("fails at once when no source serves the digest", () => {
     ["pull", HTTPD],
     [
       "1|manifest unknown",
-      "1|Error response from daemon: manifest for docker.io/library/httpd@sha256:c842 not found",
+      "1|Error response from daemon: manifest for docker.io/library/httpd@sha256:b331 not found",
       `1|failed to resolve source metadata for ${GCR}: ${GCR}: not found`,
     ],
   );
   assert.equal(result.status, 1);
   assert.deepEqual(result.refs, [ECR, HUB, GCR]);
-  assert.match(result.stderr, /FAIL: \S+: no source serves sha256:c842/);
+  assert.match(result.stderr, /FAIL: \S+: no source serves sha256:b331/);
   assert.equal(result.stdout, "");
 });
 
@@ -402,7 +402,7 @@ test("a genuine 429, 5xx or missing manifest on the selected source rotates the 
     ["run", BASE, ...BUILD],
     [
       `1|#3 [context upstream] load metadata for ${ECR_BASE}\\n${RESOLVE_429(ECR_BASE)}`,
-      `1|ERROR: failed to build: failed to solve: failed to copy: httpReadSeeker: failed open: unexpected status code https://registry-1.docker.io/v2/nginxinc/nginx-unprivileged/blobs/sha256:${"a".repeat(64)}: 429 Too Many Requests - Server message: toomanyrequests: You have reached your unauthenticated pull rate limit`,
+      `1|ERROR: failed to build: failed to solve: failed to copy: httpReadSeeker: failed open: unexpected status code https://registry-1.docker.io/v2/nginx/nginx-unprivileged/blobs/sha256:${"a".repeat(64)}: 429 Too Many Requests - Server message: toomanyrequests: You have reached your unauthenticated pull rate limit`,
       `1|ERROR: failed to build: failed to solve: ${GCR_BASE}: failed to resolve source metadata for ${GCR_BASE}: unexpected status from HEAD request: 503 Service Unavailable`,
       `1|ERROR: failed to build: failed to solve: ${ECR_BASE}: failed to resolve source metadata for ${ECR_BASE}: ${ECR_BASE}: not found`,
     ],
@@ -464,14 +464,14 @@ test("run supplies each source by the pinned digest wherever {image} appears", (
   const builds = result.calls.filter((call) => call.startsWith("docker buildx build"));
   assert.deepEqual(builds, [
     `docker buildx build --build-context upstream=docker-image://public.ecr.aws/nginx/nginx-unprivileged@${BASE_DIGEST} .`,
-    `docker buildx build --build-context upstream=docker-image://docker.io/nginxinc/nginx-unprivileged@${BASE_DIGEST} .`,
+    `docker buildx build --build-context upstream=docker-image://docker.io/nginx/nginx-unprivileged@${BASE_DIGEST} .`,
   ]);
   assertPinned(result, BASE_DIGEST);
 });
 
 test("pull takes several refs under one deadline and prints the ref used for each, in order", () => {
   const caddy =
-    "public.ecr.aws/docker/library/caddy:2@sha256:f2a1290d0463aad60660d4ec134943f183ee2a5f6c3eb7bf32dd984f2f020772";
+    "public.ecr.aws/docker/library/caddy:2@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7";
   const result = run(["pull", HTTPD, caddy], [RATE_LIMIT]);
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(result.stdout.trim().split("\n"), [HUB, caddy.replace(":2@", "@")]);
