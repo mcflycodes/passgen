@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { config } from "../../src/config/validate.ts";
-import { passphraseBits, passwordBits } from "../../src/core/entropy.ts";
+import { log2BigInt, passphraseBits, passwordBits } from "../../src/core/entropy.ts";
 import {
   BCRYPT_BITS,
+  BCRYPT_BYTES,
   bcryptPassphraseBits,
   bcryptPassphrasePrefixBits,
   bcryptPasswordBits,
@@ -12,7 +13,14 @@ import {
   passphraseMaxBytes,
 } from "../../src/core/hash-entropy.ts";
 import { defaultPassphraseOptions, filteredWordCount } from "../../src/core/passphrase.ts";
-import { defaultCounts, defaultOptions, planPassword } from "../../src/core/password.ts";
+import {
+  countPasswords,
+  defaultCounts,
+  defaultOptions,
+  type PasswordPlan,
+  type PasswordType,
+  planPassword,
+} from "../../src/core/password.ts";
 
 const lowercase = (length: number) =>
   planPassword(
@@ -51,6 +59,130 @@ test("constrained prefix bound cannot exceed a brute-force marginal min-entropy"
   // 74 equiprobable strings. The all-a 72-byte prefix has two completions.
   assert.ok(bcryptPasswordBits(plan) <= Math.log2(74 / 2));
   assert.ok(bcryptPasswordBits(plan) >= 0);
+});
+
+/**
+ * Exact min-entropy of the first 72 characters, -log2 of the most likely
+ * prefix, by enumeration: every prefix composition (each type's count) and
+ * every suffix string. A prefix's probability is its number of completions
+ * over the total, and completions depend only on the prefix composition. The
+ * first-character rule restricts the prefix's first character only.
+ */
+function exactPrefixMinEntropy(plan: PasswordPlan): { total: bigint; bits: number } {
+  const types = plan.types;
+  const size = types.map((type) => BigInt(type.characters.length));
+  const factorial = [1n];
+  for (let n = 1; n <= BCRYPT_BYTES; n++) factorial.push((factorial[n - 1] as bigint) * BigInt(n));
+  // Strings of a composition: multinomial coefficient times characters per position.
+  const strings = (counts: number[], positions: number) =>
+    counts.reduce(
+      (product, count, index) => (product * (size[index] as bigint) ** BigInt(count)) / (factorial[count] as bigint),
+      factorial[positions] as bigint,
+    );
+  const suffixes = new Map<string, bigint>();
+  const walk = (left: number, counts: number[], weight: bigint) => {
+    if (left === 0) {
+      const key = counts.join();
+      suffixes.set(key, (suffixes.get(key) ?? 0n) + weight);
+      return;
+    }
+    types.forEach((_, index) => {
+      const next = [...counts];
+      next[index] = (next[index] as number) + 1;
+      walk(left - 1, next, weight * (size[index] as bigint));
+    });
+  };
+  walk(
+    plan.length - BCRYPT_BYTES,
+    types.map(() => 0),
+    1n,
+  );
+  let total = 0n;
+  let most = 0n;
+  const compose = (index: number, left: number, counts: number[]) => {
+    const type = types[index] as PasswordType;
+    if (index === types.length - 1) {
+      const prefix = [...counts, left];
+      let count = 0n;
+      if (!plan.dontStartWithSymbol) count = strings(prefix, BCRYPT_BYTES);
+      else
+        types.forEach((first, i) => {
+          if (first.name === "symbols" || (prefix[i] as number) === 0) return;
+          const rest = prefix.map((c, j) => (j === i ? c - 1 : c));
+          count += (size[i] as bigint) * strings(rest, BCRYPT_BYTES - 1);
+        });
+      if (count === 0n || left > type.max) return;
+      let completions = 0n;
+      for (const [key, weight] of suffixes) {
+        const added = key.split(",").map(Number);
+        if (
+          types.every(
+            (t, i) =>
+              (prefix[i] as number) + (added[i] as number) >= t.min &&
+              (prefix[i] as number) + (added[i] as number) <= t.max,
+          )
+        )
+          completions += weight;
+      }
+      total += count * completions;
+      if (completions > most) most = completions;
+      return;
+    }
+    for (let c = 0; c <= Math.min(left, type.max); c++) compose(index + 1, left - c, [...counts, c]);
+  };
+  compose(0, BCRYPT_BYTES, []);
+  return { total, bits: log2BigInt(total) - log2BigInt(most) };
+}
+
+const type = (name: PasswordType["name"], characters: string[], min: number, max: number): PasswordType => ({
+  name,
+  characters,
+  min,
+  max,
+});
+
+test("bcrypt prefix bound does not apply the first-character rule to the suffix", () => {
+  // "a" or "!", 73 characters, not starting with "!": 2^72 passwords. Each
+  // 72-character prefix has both completions, so the prefix carries exactly 71 bits.
+  const plan: PasswordPlan = {
+    length: 73,
+    pool: ["a", "!"],
+    types: [type("lowercase", ["a"], 0, 73), type("symbols", ["!"], 0, 73)],
+    dontStartWithSymbol: true,
+  };
+  assert.equal(countPasswords(plan), 2n ** 72n);
+  assert.equal(exactPrefixMinEntropy(plan).bits, 71);
+  assert.ok(Math.abs(bcryptPasswordPrefixBits(plan) - 71) < 1e-10, String(bcryptPasswordPrefixBits(plan)));
+});
+
+test("bcrypt prefix bound never exceeds the brute-force prefix min-entropy on small alphabets", () => {
+  const sets: Array<(length: number) => PasswordType[]> = [
+    (length) => [type("lowercase", ["a"], 0, length), type("symbols", ["!"], 0, length)],
+    (length) => [type("lowercase", ["a", "b"], 1, length), type("symbols", ["!"], 1, length)],
+    (length) => [type("numbers", ["1"], 0, length), type("symbols", ["!", "?", "#"], 0, length)],
+    (length) => [type("lowercase", ["a"], 1, length), type("symbols", ["!", "?"], 0, 3)],
+    (length) => [type("lowercase", ["a"], 70, length), type("symbols", ["!", "?"], 1, length - 70)],
+    (length) => [
+      type("lowercase", ["a"], 1, length),
+      type("numbers", ["1", "2"], 0, 2),
+      type("symbols", ["!", "?", "#"], 1, length),
+    ],
+  ];
+  let checked = 0;
+  for (const length of [73, 74, 75])
+    for (const make of sets)
+      for (const dontStartWithSymbol of [false, true]) {
+        const types = make(length);
+        const plan: PasswordPlan = { length, pool: types.flatMap((t) => t.characters), types, dontStartWithSymbol };
+        const exact = exactPrefixMinEntropy(plan);
+        if (exact.total === 0n) continue;
+        assert.equal(exact.total, countPasswords(plan), JSON.stringify(plan));
+        const bound = bcryptPasswordPrefixBits(plan);
+        assert.ok(bound <= exact.bits + 1e-9, `${JSON.stringify(plan)}: bound ${bound} > exact ${exact.bits}`);
+        assert.ok(bound >= 0);
+        checked++;
+      }
+  assert.equal(checked, 36);
 });
 
 for (const words of [8, 9, 12])

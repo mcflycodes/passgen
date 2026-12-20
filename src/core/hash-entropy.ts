@@ -20,14 +20,16 @@ export function digestBits(bits: number, digestSize = NTLM_BITS): number {
  * and log2(N/suffixes) is a conservative min-entropy bound. ASCII is one byte.
  * This is exact for a single unrestricted type. Counting distinct prefixes
  * instead would overstate resistance for nonuniform constrained prefixes.
+ * The first-character rule constrains only the prefix: a suffix may start
+ * with a symbol, so the suffix count never applies it.
  */
 export function bcryptPasswordPrefixBits(plan: PasswordPlan): number {
   const bits = passwordBits(plan);
   if (plan.length <= BCRYPT_BYTES) return Math.min(bits, plan.length * Math.log2(plan.pool.length));
   const suffixLength = plan.length - BCRYPT_BYTES;
   const suffixes = countPasswords({
-    ...plan,
     length: suffixLength,
+    pool: plan.pool,
     types: plan.types.map((type) => ({ ...type, min: 0, max: Math.min(type.max, suffixLength) })),
   });
   return Math.max(0, Math.min(bits, BCRYPT_BYTES * Math.log2(plan.pool.length), bits - log2BigInt(suffixes)));
