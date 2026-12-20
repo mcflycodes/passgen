@@ -5,8 +5,8 @@
 # Guide: docs/docker.md in the PassGen repository.
 services:
   passgen:
-    # Official httpd image; the same digest is published on Docker Hub as httpd:2.4.69.
-    image: public.ecr.aws/docker/library/httpd:2.4.69@sha256:c842ac797bd1fe8b3cd26d002ac9d948aa2814097544600600b35aef42e6785a
+    # Official httpd image; the same digest is published on Docker Hub as httpd:2.4.72.
+    image: public.ecr.aws/docker/library/httpd:2.4.72@sha256:b331fa0fc25d9362650f51e6476c6438c3d6964692341e29c1fb5e519c1ad376
     # Bypasses the image's httpd-foreground wrapper, which writes under /usr/local/apache2.
     command: ["httpd", "-D", "FOREGROUND", "-f", "/etc/passgen/httpd.conf"]
     user: "65534:65534"
