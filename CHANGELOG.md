@@ -5,6 +5,15 @@ Versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+### Security
+
+- The official container image is built on nginx 1.30.9 (unprivileged Alpine slim image, Alpine 3.24.4, OpenSSL 3.5.10), up from 1.30.5. nginx 1.30.7 to 1.30.9 fix several security issues in the nginx worker process.
+- The Docker Compose recipes use Apache httpd 2.4.72 and Caddy 2.11.9, up from 2.4.69 and 2.11.7; both updates include security fixes. Both images are still pinned by version and digest.
+
+### Fixed
+
+- The bcrypt estimate in Other attack scenarios no longer overstates resistance for passwords longer than 72 characters with "Don't start with a symbol" on. Its conservative bound for the first 72 characters could be up to about 6 bits too high. With the shipped settings the displayed bcrypt time does not change, because the estimate stays above bcrypt's 184-bit digest cap; the main strength figure and the generated passwords are unaffected.
+
 ## [1.5.2] - 2026-10-14
 
 Version 1.5.1 was tagged but never published; this release contains all of its changes.
