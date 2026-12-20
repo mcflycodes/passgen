@@ -193,7 +193,7 @@ function checkReleaseWorkflow(configuration: string) {
   assert.match(publish, /^publish:\n {4}needs: \[validate, full-suite, build\]\n/);
   assert.match(publish, /permissions:\n {6}contents: write\n {4}steps:/);
   assert.doesNotMatch(publish, /checkout|setup-node|action-setup|\bnode\b|\bpnpm\b|\bpython3?\b|\bnpm\b/);
-  assert.match(build, /uses: actions\/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a/);
+  assert.match(build, /uses: actions\/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9/);
   assert.match(publish, /uses: actions\/download-artifact@[a-f0-9]{40}/);
   for (const job of [build, publish]) {
     assert.match(job, /^ {10}name: passgen-release$/m);
@@ -679,7 +679,7 @@ test("release image guard rejects weaker gates, wider permissions, tooling, rebu
     ),
     inImage(
       "      - name: Build once",
-      "      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020\n      - name: Build once",
+      "      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce\n      - name: Build once",
     ),
     inImage('--tag "$IMAGE:$minor" ', ""),
     inImage('--tag "$IMAGE:latest"', '--tag "$IMAGE:$GITHUB_REF_NAME"'),
