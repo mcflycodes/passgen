@@ -5,6 +5,8 @@ Versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [1.5.3] - 2026-12-21
+
 ### Security
 
 - The official container image is built on nginx 1.30.9 (unprivileged Alpine slim image, Alpine 3.24.4, OpenSSL 3.5.10), up from 1.30.5. nginx 1.30.7 to 1.30.9 fix several security issues in the nginx worker process.
