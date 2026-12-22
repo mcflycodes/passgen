@@ -136,7 +136,7 @@ describe("Compose recipes", () => {
       ["localhost", localhost, localhost.replace('    user: "101:101"\n', "")],
       ["caddy-https", proxy, proxy.replace("    networks: [backend]\n", '    ports: ["8080:8080"]\n')],
       ["caddy-https", proxy, proxy.replace(/@sha256:[a-f0-9]{64}/, "")],
-      ["caddy-https", proxy, proxy.replace("caddy:2.11.7@", "caddy:2@")],
+      ["caddy-https", proxy, proxy.replace("caddy:2.11.9@", "caddy:2@")],
       ["caddy-https", proxy, proxy.replace("cap_add: [NET_BIND_SERVICE]", "cap_add: [SYS_ADMIN]")],
       [
         "caddy-https",

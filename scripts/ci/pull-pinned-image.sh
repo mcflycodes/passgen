@@ -37,8 +37,9 @@ sources_for() {
   case "$1" in
     public.ecr.aws/docker/library/caddy | public.ecr.aws/docker/library/httpd | public.ecr.aws/docker/library/nginx)
       echo "$1 docker.io/library/${1##*/} mirror.gcr.io/library/${1##*/}" ;;
+    # Docker Hub publishes nginx 1.30.6, 1.31.7 and later as nginx/, not the archived nginxinc/.
     public.ecr.aws/nginx/nginx-unprivileged)
-      echo "$1 docker.io/nginxinc/nginx-unprivileged mirror.gcr.io/nginxinc/nginx-unprivileged" ;;
+      echo "$1 docker.io/nginx/nginx-unprivileged mirror.gcr.io/nginx/nginx-unprivileged" ;;
     # Not published on AWS ECR Public.
     mirror.gcr.io/moby/buildkit)
       echo "$1 docker.io/moby/buildkit" ;;

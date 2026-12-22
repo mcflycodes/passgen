@@ -5,8 +5,8 @@
 # Guide: docs/docker.md in the PassGen repository.
 services:
   passgen:
-    # Official Caddy image; the same digest is published on Docker Hub as caddy:2.11.7.
-    image: public.ecr.aws/docker/library/caddy:2.11.7@sha256:f2a1290d0463aad60660d4ec134943f183ee2a5f6c3eb7bf32dd984f2f020772
+    # Official Caddy image; the same digest is published on Docker Hub as caddy:2.11.9.
+    image: public.ecr.aws/docker/library/caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
     environment:
       PASSGEN_DOMAIN: ${PASSGEN_DOMAIN:?Set PASSGEN_DOMAIN to the host name that serves only PassGen}
     ports:
